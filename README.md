@@ -10,6 +10,7 @@ Contains reusable Just fragments. The package currently exports `rust.just`, whi
 
 - `msrv`: the lowest `rust-version` declared by a Cargo workspace member, normalized to three components; for example, `1.82` becomes `1.82.0`.
 - `msrv_rustup`: the same version prefixed with `+` for rustup-aware Cargo commands; for example, `+1.82.0`.
+- `just check-external-types` checks each workspace library for unapproved external types in its public API. Use `just check-external-types --all-features` to enable all features.
 
 The lookup uses `cargo metadata --no-deps`, ignores non-workspace packages, and fails if Cargo metadata cannot be read or no workspace member declares `rust-version`.
 
@@ -46,6 +47,9 @@ check-msrv:
 ```
 
 The consuming environment must provide `just`, `cargo`, and `jq`. The `msrv_rustup` form also expects a rustup-managed toolchain.
+
+The external type check requires `rustup`. It installs the pinned nightly on first use.
+The Nix package supplies a matching build of `cargo-check-external-types`.
 
 ## Flake-parts module
 
