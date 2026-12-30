@@ -22,9 +22,9 @@ Contains release-plz post-processing commands:
 - `x52-update-release-notes` copies the matching changelog sections into GitHub releases. Use `--then-undraft` to publish each release after its notes update succeeds.
 - `x52-comment-release-pr` adds or updates a draft-release link comment on the merged release pull request.
 - `x52-comment-release-assets-uploaded` adds or updates a comment after the release assets are uploaded.
-- `x52-update-homebrew-tap` updates macOS checksums in `x52dev/homebrew-tap` and opens a formula pull request.
+- `x52-update-homebrew-tap` updates formula metadata and macOS or Linux downloads in `x52dev/homebrew-tap` and opens a pull request.
 
-The commands expect `cargo` to already be available. Git, GitHub CLI, jq, and the required shell utilities are supplied by the Nix package.
+See the [release tools setup guide](release-tools/README.md) for the Nix shell, release-plz configuration, and GitHub Actions workflows used by x52dev projects.
 
 ## Usage
 
@@ -89,17 +89,11 @@ inputs.x52 = {
 };
 ```
 
-With flake-parts, re-export `x52-just` or add the release tools to a development shell:
+With flake-parts, re-export `x52-just`:
 
 ```nix
-perSystem = { pkgs, inputs', ... }: {
+perSystem = { inputs', ... }: {
   packages.x52-just = inputs'.x52.packages.x52-just;
-
-  devShells.default = pkgs.mkShell {
-    packages = [
-      inputs'.x52.packages.x52-release-tools
-    ];
-  };
 };
 ```
 
@@ -110,88 +104,6 @@ nix build .#x52-just --out-link .x52-just
 ```
 
 Just import paths are relative to the importing file, so run the command from the project root and keep the out-link alongside the root `justfile`.
-
-For GitHub Actions, enter the development shell before invoking the release commands:
-
-```yaml
-- name: Enter Nix devshell
-  uses: nicknovitski/nix-develop@9be7cfb4b10451d3390a75dc18ad0465bed4932a # v1.2.1
-```
-
-Pass release-plz output through `RELEASE_PLZ_PR_JSON` or `RELEASE_PLZ_RELEASES_JSON`, and provide `GH_TOKEN` for GitHub mutations.
-
-`x52-update-release-notes` leaves the release's draft status unchanged by default.
-To publish each release after its changelog notes are set, run:
-
-```sh
-x52-update-release-notes --then-undraft
-```
-
-The command skips releases whose package has no `CHANGELOG.md`. A failed notes
-update stops the command before it publishes that release. An empty changelog
-section uses the existing fallback note and can still be published.
-
-The commands use fixed `x52-` HTML markers. They make retries update the existing comment instead of creating another one:
-
-```sh
-x52-comment-release-pr "$RELEASE_PLZ_RELEASES_JSON"
-x52-comment-release-assets-uploaded "$RELEASE_PLZ_RELEASES_JSON"
-```
-
-Both commands accept an optional second argument for the merge commit SHA. Without it, they use `GITHUB_SHA`.
-
-`x52-update-homebrew-tap` selects one released binary package, then expects assets named
-`<package>-<target>.tar.gz.sha256` or `<package>-<target>.sha256` for each generated
-OS artifact block. macOS uses the `aarch64-apple-darwin` and `x86_64-apple-darwin`
-targets; Linux uses `aarch64-unknown-linux-gnu` and `x86_64-unknown-linux-gnu`.
-`GH_TOKEN` must have write access to `x52dev/homebrew-tap`. The command uses the
-`release/homebrew-<formula>-<version>` branch and makes retries reuse it.
-
-```sh
-x52-update-homebrew-tap \
-  --releases "$RELEASE_PLZ_RELEASES_JSON" \
-  --package inspect-cert-chain
-```
-
-Use `--formula` when the formula name differs from the package name, and
-`--asset-prefix` when the release archive has another prefix. `--tap`, `--base`, and
-`--source-repository` override their defaults. For a manual repair, replace
-`--releases` with `--tag` and `--version`.
-
-The formula owns all behaviour outside generated markers. Use exactly one of these blocks:
-
-```ruby
-# x52-release-tools: begin version
-version "0.0.27"
-# x52-release-tools: end version
-```
-
-```ruby
-# x52-release-tools: begin metadata
-desc "..."
-homepage "..."
-version "0.0.27"
-license "..."
-# x52-release-tools: end metadata
-```
-
-`metadata` is read from the released Cargo package and requires its version to match the
-release version. Add one or both lower-case OS artifact blocks; the tool accepts existing
-marker spellings without regard to case and writes `macos` and `linux` consistently:
-
-```ruby
-# x52-release-tools: begin macos artifacts
-on_arm do
-  url "..."
-  sha256 "..."
-end
-
-on_intel do
-  url "..."
-  sha256 "..."
-end
-# x52-release-tools: end macos artifacts
-```
 
 ## Development
 
